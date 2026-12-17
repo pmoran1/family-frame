@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Frame</title>
+<style>
+  /* Portrait (800x1280) by default; the landscape (1280x800) rules are at the end. */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 800px; height: 1280px; overflow: hidden;
+    background: #fff; color: #16181d;
+    font-family: "Helvetica Neue", Helvetica, Roboto, Arial, sans-serif;
+  }
+
+  /* The roster fills the space above or beside the clock. */
+  .grid {
+    width: 800px; height: 1000px; padding: 14px;
+    --photo-inset: 8px;
+    display: flex; flex-direction: column; gap: 12px;
+    background: #fff;
+  }
+  .tile-row {
+    flex: 1 1 0; min-height: 0;
+    display: flex; justify-content: center; gap: inherit;
+  }
+  .tile {
+    flex: 0 0 var(--tile-width); min-width: 0; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .photo { flex: 0 0 calc(var(--headshot-size) + var(--photo-inset)); position: relative; }
+  /* The headshot, cropped to a circle. */
+  .pic {
+    position: absolute; left: 50%; top: var(--photo-inset); transform: translateX(-50%);
+    width: var(--headshot-size); height: var(--headshot-size);
+    border-radius: 50%; overflow: hidden;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .sample .photo svg { filter: blur(8px); }
+  .photo svg { height: 86%; width: auto; display: block; }
+  .photo img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+  /* The space below each headshot, for a name and a place */
+  .caption { flex: 0 0 var(--caption-height); padding: 6px 6px 0; text-align: center; }
+  .name {
+    font-size: var(--name-size); font-weight: 600; line-height: 1.15;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mark { width: 1em; height: 1em; vertical-align: -0.12em; }
+  .place { font-size: var(--place-size); line-height: 1.35; white-space: nowrap; overflow: hidden; }
+  /* A long town is cut short ("Torres del Pa…, Chile") so the country always shows: fitPlaces(). */
+
+  /* 800x280 remainder: the time, centred, over the full date */
+  .clock {
+    width: 800px; height: 280px; position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #d5d9df;
+    /* Softer than the names, so that the faces come first. */
+    color: #41464f;
+  }
+  .time { width: max-content; font-size: 144px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+  .when { width: max-content; margin-top: 12px; font-size: 68px; font-weight: 300; line-height: 1.2; white-space: nowrap; }
+  .when > div { display: inline-block; }
+  .when > div + div { margin-left: 0.25em; }
+  /* A birthday today, or coming up within the week, under the date */
+  .bday { position: absolute; left: 20px; right: 20px; bottom: 10px; font-size: 36px; font-weight: 400; line-height: 1.2; text-align: center; white-space: nowrap; }
+  .bday[hidden] { display: none; }
+  .clock.has-bday { padding-bottom: 46px; }
+  /* The weather where the frame is, small in the top right corner of the strip */
+  .local { position: absolute; top: 12px; right: 12px; width: 150px; text-align: center; }
+  .local[hidden] { display: none; }
+  .local img { display: block; width: 108px; height: 108px; margin: -13px auto -18px; }
+  .local div { font-size: 46px; font-weight: 500; line-height: 1.1; }
+
+  /* The map opened by tapping a person's tile */
+  .map-layer { position: fixed; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.25); }
+  .map-layer[hidden] { display: none; }
+  .map-card {
+    position: absolute; display: flex; flex-direction: column;
+    padding: 22px; border-radius: 30px; border: 1px solid rgba(255, 255, 255, 0.8);
+    background: linear-gradient(180deg, #fdfdfb 0%, #f1f4f8 100%);
+    box-shadow: 0 24px 70px rgba(15, 25, 45, 0.45), 0 2px 8px rgba(15, 25, 45, 0.15);
+  }
+  .map-title { flex: 0 0 48px; font-size: 30px; font-weight: 600; line-height: 42px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map-info { flex: 0 0 48px; margin-top: -4px; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .map-weather { display: flex; align-items: center; margin-right: 26px; font-size: 30px; font-weight: 600; }
+  .map-weather[hidden] { display: none; }
+  /* The icons have a wide clear margin, which the negative margins take back. */
+  .map-weather img { width: 60px; height: 60px; margin: -10px 0 -10px -8px; }
+  .map-updated { font-size: 22px; color: #5b616b; }
+  .map-view { flex: 1 1 auto; min-height: 0; border-radius: 14px; overflow: hidden; background: #cfe3f3; }
+  .map-view svg { display: block; width: 100%; height: 100%; }
+  .map-view path { fill: #f4f1ea; stroke: #b9bec6; stroke-width: 1; vector-effect: non-scaling-stroke; fill-rule: evenodd; }
+  .map-view path.here { fill: #ffe3a8; stroke: #b36b00; stroke-width: 2.5; }
+  .map-view circle { fill: #d92d20; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
+  .map-arrow { position: absolute; width: 24px; height: 24px; margin-left: -12px; background: #fff; transform: rotate(45deg); }
+
+  /* The pop-up opened by tapping the time */
+  .menu {
+    position: fixed; left: 0; top: 0; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+  }
+  .menu[hidden] { display: none; }
+  .panel { width: 640px; padding: 36px; border-radius: 28px; background: #fff; text-align: center; }
+  .panel label { display: block; font-size: 35px; font-weight: 600; }
+  .panel input { -webkit-appearance: none; width: 100%; height: 80px; margin-bottom: 20px; background: transparent; }
+  .panel input::-webkit-slider-runnable-track { height: 16px; border-radius: 8px; background: #d5d9df; }
+  .panel input::-webkit-slider-thumb { -webkit-appearance: none; width: 60px; height: 60px; margin-top: -22px; border-radius: 50%; background: #16181d; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .panel button {
+    height: 112px; border: 0; border-radius: 18px;
+    background: #eceef1; color: #16181d; font: inherit; font-size: 33px;
+  }
+  .panel button:active { background: #d5d9df; }
+  .panel button.more { height: 70px; margin-top: 20px; padding: 0 28px; background: transparent; color: #5b616b; font-size: 25px; }
+
+  /* The 5-day local forecast, opened by tapping the weather */
+  .fc-layer { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.35); }
+  .fc-layer[hidden] { display: none; }
+  .fc-card {
+    width: 740px; padding: 26px 20px 30px; border-radius: 30px; border: 1px solid rgba(255, 255, 255, 0.8);
+    background: linear-gradient(180deg, #fdfdfb 0%, #f1f4f8 100%);
+    box-shadow: 0 24px 70px rgba(15, 25, 45, 0.45), 0 2px 8px rgba(15, 25, 45, 0.15);
+    text-align: center;
+  }
+  .fc-title { font-size: 32px; font-weight: 600; line-height: 44px; }
+  .fc-days { display: flex; margin-top: 14px; min-height: 250px; }
+  .fc-day { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; }
+  .fc-day + .fc-day { border-left: 1px solid #dde1e7; }
+  .fc-name { font-size: 28px; font-weight: 600; line-height: 40px; }
+  .fc-day img { width: 116px; height: 116px; margin: -2px 0 -8px; }
+  .fc-high { font-size: 40px; font-weight: 600; line-height: 50px; }
+  .fc-low { font-size: 30px; line-height: 40px; color: #5b616b; }
+  .fc-note { flex: 1 1 auto; align-self: center; font-size: 28px; color: #5b616b; }
+
+  /* Frame on its side, with the clock to the right of the roster. */
+  @media (orientation: landscape) {
+    html, body { width: 1280px; height: 800px; }
+    body { display: flex; }
+    .grid { width: 840px; height: 800px; padding: 10px; gap: 8px; --photo-inset: 2px; }
+    .caption { padding-top: 4px; }
+    .clock { width: 440px; height: 800px; }
+    .when { margin-top: 40px; text-align: center; }
+    .when > div { display: block; }
+    .when > div + div { margin-left: 0; }
+    .bday { position: static; margin-top: 28px; }
+    .clock.has-bday { padding-bottom: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="grid" id="grid"></div>
+  <div class="clock">
+    <div class="local" id="local" hidden><img id="local-icon" alt=""><div id="local-temp"></div></div>
+    <div class="time" id="time"></div>
+    <div class="when" id="when"><div id="day"></div><div id="month"></div></div>
+    <div class="bday" id="bday" hidden></div>
+  </div>
+  <div class="map-layer" id="map" hidden>
+    <div class="map-card" id="map-card">
+      <div class="map-arrow" id="map-arrow"></div>
+      <div class="map-title" id="map-title"></div>
+      <div class="map-info">
+        <div class="map-weather" id="map-weather" hidden><img id="map-weather-icon" alt=""><span id="map-weather-temp"></span></div>
+        <div class="map-updated" id="map-updated"></div>
+      </div>
+      <div class="map-view" id="map-view"></div>
+    </div>
+  </div>
+  <div class="menu" id="menu" hidden>
+    <div class="panel">
+      <label for="brightness">Brightness</label>
+      <input type="range" id="brightness" min="10" max="200" step="5">
+      <div class="buttons">
+        <button data-action="openWifi">Wi-Fi</button>
+        <button data-action="refresh">Refresh</button>
+        <button data-action="screenOff">Screen off</button>
+        <button data-action="close">Close</button>
+      </div>
+      <button class="more" data-action="openSettings">More settings</button>
+    </div>
+  </div>
+
+  <div class="fc-layer" id="forecast" hidden>
+    <div class="fc-card">
+      <div class="fc-title" id="fc-title">Local weather</div>
+      <div class="fc-days" id="fc-days"></div>
+    </div>
+  </div>
+
+<script src="sample-data.js"></script>
+<script src="map/snap.js"></script>
+<script src="dashboard-state.js"></script>
+<script src="frame-transport.js"></script>
+<script src="live-grid.js"></script>
+<script src="frame-weather.js"></script>
+<script src="config.js"></script>
+<script>
+  var hues = [205, 28, 150, 265, 350, 95, 230, 48, 180];
+
+  function esc(t) {
+    return String(t).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  // Looks a key up in one of the tables below. Towns and countries come from outside,
+  // and a plain table[key] also finds built-ins such as "constructor".
+  function lookup(table, key) {
+    return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+  }
+  function sizeTiles(grid, count) {
+    var landscape = window.matchMedia('(orientation: landscape)').matches;
+    // In portrait, two people get their own rows. Wider rosters use up to three columns.
+    var columns = count <= 2 ? (landscape ? count : 1) : count <= 4 ? 2 : 3;
+    var rows = Math.ceil(count / columns);
+    var style = window.getComputedStyle(grid);
+    var gap = parseFloat(style.columnGap);
+    var width = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    var height = grid.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    var tileWidth = (width - gap * (columns - 1)) / columns;
+    var tileHeight = (height - gap * (rows - 1)) / rows;
+    var caption = (landscape ? [110, 96, 80] : [112, 98, 86])[columns - 1];
+    var headshot = Math.floor(Math.min(600, tileWidth - 8, tileHeight - caption - parseFloat(style.getPropertyValue('--photo-inset'))));
+
+    grid.style.setProperty('--tile-width', tileWidth + 'px');
+    grid.style.setProperty('--headshot-size', headshot + 'px');
+    grid.style.setProperty('--caption-height', caption + 'px');
+    grid.style.setProperty('--name-size', [52, 44, 35][columns - 1] + 'px');
+    grid.style.setProperty('--place-size', [36, 30, 25][columns - 1] + 'px');
+    return rows;
+  }
+
+  function renderTiles(tiles) {
+    var grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    if (!tiles.length) { return; }
+    var rowsLeft = sizeTiles(grid, tiles.length);
+    var row, placesLeft = 0;
+    for (var i = 0; i < tiles.length; i++) {
+      if (!placesLeft) {
+        // Balance partial rows and centre them without stretching individual tiles.
+        placesLeft = Math.ceil((tiles.length - i) / rowsLeft);
+        rowsLeft--;
+        row = document.createElement('div');
+        row.className = 'tile-row';
+        grid.appendChild(row);
+      }
+      placesLeft--;
+      var entry = tiles[i], person = entry.person;
+      var h = hues[i % hues.length];
+      var place = entry.place ? entry.place.town : '';
+      var suffix = entry.place ? entry.place.suffix : '';
+      var emoji = entry.place ? entry.place.mark : '';
+      var cake = entry.birthday;
+      var tile = document.createElement('div');
+      tile.className = 'tile';
+      if (entry.place && entry.place.map) { tile.setAttribute('data-id', person.id); }
+      tile.innerHTML =
+        '<div class="photo"><div class="pic" style="background:hsl(' + h + ',32%,34%)">' +
+          '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+            '<circle cx="50" cy="36" r="20" fill="hsl(' + h + ',36%,72%)"/>' +
+            '<path d="M10 100 C10 70 30 60 50 60 C70 60 90 70 90 100 Z" fill="hsl(' + h + ',36%,72%)"/>' +
+          '</svg>' +
+          (person.photo ? '<img src="' + esc(person.photo) + '" alt=""' + (person.zoom ? ' style="transform:scale(' + Number(person.zoom) + ')"' : '') + ' onload="this.previousSibling.remove();this.parentNode.style.background=\'none\'" onerror="this.remove()">' : '') +
+        '</div>' +
+        '</div>' +
+        '<div class="caption"><div class="name">' + esc(person.name) + (cake ? ' <img class="mark" src="emoji/' + CAKE + '.svg" alt="">' : '') + (emoji ? '\u00a0<img class="mark" src="emoji/' + emoji + '.svg" alt="">' : '') + '</div>' +
+        '<div class="place"><span class="town" data-full="' + esc(place) + '">' + esc(place) + '</span>' + (suffix ? '<span class="country">' + esc(suffix) + '</span>' : '') + '</div></div>';
+      row.appendChild(tile);
+    }
+    fitPlaces();
+  }
+  // A place too long for its tile loses letters from the end of the town, never the
+  // country: "Torres del Pa…, Chile". Done again when the frame is turned.
+  function fitPlaces() {
+    var places = document.querySelectorAll('.place');
+    for (var i = 0; i < places.length; i++) {
+      var box = places[i], town = box.firstChild, full = town.getAttribute('data-full') || '';
+      town.textContent = full;
+      for (var n = full.length - 1; n > 0 && box.scrollWidth > box.clientWidth; n--) {
+        town.textContent = full.slice(0, n).replace(/[\s,]+$/, '') + '\u2026';
+      }
+    }
+  }
+  // Where check-ins come from:
+  //  - with config.js present: the check-in service, refreshed every 30 minutes,
+  //    with the last good answer kept in local storage for when Wi-Fi is down;
+  //  - without it: the fictional check-ins in sample-data.js.
+  // Adding ?sample to the address forces the samples, for layout work.
+  var CONFIG = /[?&]sample\b/.test(location.search) ? null : (window.FRAME_CONFIG || null);
+  var frame = CONFIG || window.FRAME_SAMPLE;
+  var people = (frame.people || []).slice(0, 9);
+  var frameLocation = frame.location || {};
+  if (!CONFIG) { document.body.classList.add('sample'); }
+  var quietHours = frame.quietHours;
+  if (window.FrameControls && quietHours
+      && Number.isInteger(quietHours.from) && Number.isInteger(quietHours.until)) {
+    window.FrameControls.setQuietHours(quietHours.from, quietHours.until);
+  }
+  var current = CONFIG ? {} : frame.checkins;
+
+  // Birthdays: "MM-DD" per profile, or ?birthdays=alex:12-10,cleo:12-14
+  // to try some without editing it. Days are counted on the page's clock (?now=...).
+  var CAKE = '1f382';
+  function pageNow() {
+    var given = (location.search.match(/[?&]now=([^&]+)/) || [])[1];
+    return given ? new Date(given) : new Date();
+  }
+  function birthdayList() {
+    var given = (location.search.match(/[?&]birthdays=([^&]*)/) || [])[1];
+    if (given === undefined) {
+      var dates = Object.create(null);
+      people.forEach(function (person) {
+        if (person.birthday) { dates[person.id] = person.birthday; }
+      });
+      return dates;
+    }
+    var list = {};
+    decodeURIComponent(given).split(',').forEach(function (pair) {
+      var bits = pair.split(':');
+      if (bits.length === 2) { list[bits[0].trim()] = bits[1].trim(); }
+    });
+    return list;
+  }
+  function firstName(id) {
+    var found = people.filter(function (c) { return c.id === id; })[0];
+    return found ? found.name : id;
+  }
+  function joinNames(ids) {
+    var names = ids.map(firstName);
+    return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  }
+  // The line under the date, and the cake on the tiles, for the day of the page's clock.
+  function showBirthdays(now, occasions) {
+    var birthdayToday = occasions.today, birthdayNext = occasions.next;
+    var text = '';
+    if (birthdayToday.length) { text = 'Happy birthday ' + joinNames(birthdayToday) + '!'; }
+    else if (birthdayNext) {
+      var when = birthdayNext.days === 1 ? 'tomorrow' : 'on ' + days[(now.getDay() + birthdayNext.days) % 7];
+      text = birthdayNext.ids.length > 1 ? joinNames(birthdayNext.ids) + ' have birthdays ' + when
+                                         : firstName(birthdayNext.ids[0]) + "'s birthday " + when;
+    }
+    var line = document.getElementById('bday');
+    line.hidden = !text;
+    document.querySelector('.clock').className = text ? 'clock has-bday' : 'clock';
+    line.textContent = text;
+    line.style.fontSize = '';
+    // Shrink a very long line to the room there is.
+    var room = window.matchMedia('(orientation: landscape)').matches ? 400 : 740;
+    if (text && line.scrollWidth > room) { line.style.fontSize = Math.floor(36 * room / line.scrollWidth) + 'px'; }
+  }
+  var snapshot = DashboardState.create(people, frameLocation.country, birthdayList(), window.MAP_SNAP || {});
+  function draw() {
+    var now = pageNow();
+    var display = snapshot(current, now);
+    renderTiles(display.tiles);
+    showBirthdays(now, display.birthdays);
+    if (mapPerson && !mapDetails(mapPerson, display)) { closeMap(); }
+  }
+
+  function mapDetails(id, display) {
+    var tile = display.tiles.filter(function (entry) { return entry.person.id === id; })[0];
+    return tile && tile.place && tile.place.map;
+  }
+  // Redraw every few minutes so an old check-in drops off when it expires.
+  setInterval(draw, 5 * 60 * 1000);
+
+  // Tapping a person's photo, name or place shows a map beside their face. The data is
+  // bundled in map/ (built by tools/build-map-data.py) and loaded when first needed.
+  var MAP_WIDTH = 540, MAP_HEIGHT = 440, MAP_TIMEOUT_MS = 30 * 1000;
+  var MIN_SPAN_DEGREES = 4;
+  var mapLayer = document.getElementById('map'), mapTimer = null, mapWanted = 0;
+  var loadedScripts = {}, mapPerson = null, mapScreen = '';
+
+  function loadScript(src, done) {
+    if (loadedScripts[src]) { done(); return; }
+    var script = document.createElement('script');
+    script.src = src;
+    script.onload = function () { loadedScripts[src] = true; done(); };
+    // Some countries have no town list; the map is then drawn without a dot.
+    script.onerror = function () { script.remove(); done(); };
+    document.body.appendChild(script);
+  }
+  function bounds(ring) {
+    var b = [180, 90, -180, -90];
+    for (var i = 0; i < ring.length; i += 2) {
+      b[0] = Math.min(b[0], ring[i]); b[1] = Math.min(b[1], ring[i + 1]);
+      b[2] = Math.max(b[2], ring[i]); b[3] = Math.max(b[3], ring[i + 1]);
+    }
+    return b;
+  }
+  function area(b) { return (b[2] - b[0]) * (b[3] - b[1]); }
+  // The part of the country to show: its biggest piece and any sizeable pieces
+  // close to it (Tasmania, Northern Ireland). A town far from all of those
+  // (Hawaii) shows its own piece instead.
+  function focusOn(rings, where) {
+    var all = rings.map(bounds);
+    var main = all.reduce(function (a, b) { return area(b) > area(a) ? b : a; });
+    var span = Math.max(main[2] - main[0], main[3] - main[1]);
+    var gap = function (a, b) { return Math.max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3], 0); };
+    var join = function (a, b) {
+      return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+    };
+    var view = all.reduce(function (so, b) {
+      return area(b) >= 0.005 * area(main) && gap(main, b) <= 0.12 * span ? join(so, b) : so;
+    }, main);
+    if (!where) { return view; }
+    var spot = [where[1], where[0], where[1], where[0]];
+    if (gap(view, spot) < 0.3) { return view; }
+    var own = all.slice().sort(function (a, b) { return gap(a, spot) - gap(b, spot) || area(a) - area(b); })[0];
+    return gap(main, own) <= 0.5 * span ? join(view, own) : own;
+  }
+  // An SVG of the country among its neighbours, or '' if there is no outline for it.
+  function drawMap(code, where, width, height) {
+    var own = [];
+    (window.MAP_WORLD || []).forEach(function (c) { if (c.c === code) { own = own.concat(c.r); } });
+    if (!own.length) { return ''; }
+    var f = focusOn(own, where);
+    // Degrees of longitude are narrower than degrees of latitude away from the equator.
+    var k = Math.cos((f[1] + f[3]) / 2 * Math.PI / 180);
+    var w = Math.max((f[2] - f[0]) * k, MIN_SPAN_DEGREES) * 1.2;
+    var h = Math.max(f[3] - f[1], MIN_SPAN_DEGREES) * 1.2;
+    if (w / h < width / height) { w = h * width / height; } else { h = w * height / width; }
+    var x = (f[0] + f[2]) / 2 * k - w / 2, y = -(f[1] + f[3]) / 2 - h / 2;
+    var path = function (rings) {
+      return rings.map(function (r) {
+        var d = '';
+        for (var i = 0; i < r.length; i += 2) { d += (i ? 'L' : 'M') + (r[i] * k).toFixed(2) + ' ' + (-r[i + 1]).toFixed(2); }
+        return d + 'Z';
+      }).join('');
+    };
+    var others = '';
+    window.MAP_WORLD.forEach(function (c) {
+      if (c.c === code) { return; }
+      var seen = c.r.filter(function (r) {
+        var b = bounds(r);
+        return b[2] * k > x && b[0] * k < x + w && -b[1] > y && -b[3] < y + h;
+      });
+      if (seen.length) { others += '<path d="' + path(seen) + '"/>'; }
+    });
+    var dot = where ? '<circle cx="' + where[1] * k + '" cy="' + -where[0] + '" r="' + 10 * w / width + '"/>' : '';
+    return '<svg viewBox="' + [x, y, w, h].join(' ') + '">' + others + '<path class="here" d="' + path(own) + '"/>' + dot + '</svg>';
+  }
+  // "today at 08:02", "yesterday at 21:15" or "Sunday at 09:00". A check-in is
+  // dropped after three days, so a day name is never ambiguous.
+  function whenText(date) {
+    var midnight = function (d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+    var ago = Math.round((midnight(pageNow()) - midnight(date)) / 86400000);
+    var day = ago <= 0 ? 'today' : ago === 1 ? 'yesterday' : days[date.getDay()];
+    return day + ' at ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+  function closeMap() {
+    clearTimeout(mapTimer);
+    mapWanted++;
+    mapPerson = null;
+    mapLayer.hidden = true;
+  }
+  function openMap(tile) {
+    var id = tile.getAttribute('data-id');
+    var detail = mapDetails(id, snapshot(current, pageNow()));
+    if (!detail) { return; }
+    var face = tile.querySelector('.pic').getBoundingClientRect();
+    var foot = tile.querySelector('.caption').getBoundingClientRect().bottom;
+    var code = detail.code;
+    mapPerson = id;
+    var wanted = ++mapWanted;
+    loadScript('map/world.js', function () {
+      loadScript('map/towns/' + code + '.js', function () {
+        if (wanted !== mapWanted) { return; }
+        var towns = (window.MAP_TOWNS || {})[code] || {};
+        var name = detail.townKey;
+        var where = lookup(towns, name) || lookup(towns, name.replace(/^royal /, ''));
+
+        // Below the caption if it fits, else above the face. With room for neither
+        // (the middle row in landscape), beside the face.
+        var below = window.innerHeight - foot - 24, above = face.top - 24;
+        var side = below < MAP_HEIGHT && above < MAP_HEIGHT;
+        var under = below >= MAP_HEIGHT;
+        var height = MAP_HEIGHT;
+        var middle = face.left + face.width / 2, level = face.top + face.height / 2;
+        var clamp = function (v, most) { return Math.max(10, Math.min(most, v)); };
+        var onRight = face.right + 18 + MAP_WIDTH <= window.innerWidth - 10;
+        var left = side ? (onRight ? face.right + 18 : face.left - 18 - MAP_WIDTH)
+                        : clamp(middle - MAP_WIDTH / 2, window.innerWidth - MAP_WIDTH - 10);
+        var top = side ? clamp(level - height / 2, window.innerHeight - height - 10)
+                       : under ? foot + 14 : face.top - 14 - height;
+        var svg = drawMap(code, where, MAP_WIDTH - 20, height - 116);
+        if (!svg) { return; }
+
+        var card = document.getElementById('map-card'), arrow = document.getElementById('map-arrow');
+        card.style.width = MAP_WIDTH + 'px';
+        card.style.height = height + 'px';
+        card.style.left = left + 'px';
+        card.style.top = top + 'px';
+        arrow.style.left = side ? (onRight ? '2px' : MAP_WIDTH - 2 + 'px') : middle - left + 'px';
+        arrow.style.top = side ? level - top - 12 + 'px' : under ? '-10px' : height - 14 + 'px';
+        document.getElementById('map-title').textContent = detail.title;
+        document.getElementById('map-updated').textContent = 'Last updated: ' + whenText(detail.at);
+        document.getElementById('map-view').innerHTML = svg;
+        weatherFor(where, wanted);
+        mapLayer.hidden = false;
+        mapScreen = window.innerWidth + 'x' + window.innerHeight;
+        clearTimeout(mapTimer);
+        mapTimer = setTimeout(closeMap, MAP_TIMEOUT_MS);
+      });
+    });
+  }
+  document.getElementById('grid').addEventListener('click', function (event) {
+    if (inSettingsCorner(event)) { openMenu(); return; }
+    var tile = event.target.closest('.tile[data-id]');
+    if (tile) { openMap(tile); }
+  });
+  mapLayer.addEventListener('click', closeMap);
+  // Close if the frame is turned, as the map would be in the wrong place.
+  window.addEventListener('resize', function () {
+    if (mapScreen !== window.innerWidth + 'x' + window.innerHeight) { closeMap(); }
+  });
+  // ?map=<id> opens a person's map straight away, for layout work.
+  var showMap = (location.search.match(/[?&]map=([a-z]+)/) || [])[1];
+  if (showMap) {
+    // A moment's wait lets the window settle first.
+    setTimeout(function () {
+      var wantedTile = document.querySelector('.tile[data-id="' + showMap + '"]');
+      if (wantedTile) { openMap(wantedTile); }
+    }, 500);
+  }
+
+  var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+                'August', 'September', 'October', 'November', 'December'];
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function tick() {
+    var d = pageNow();
+    // Two lines: the day, then the date and month ("Monday" over "7 December").
+    var dayText = days[d.getDay()];
+    var monthText = d.getDate() + ' ' + months[d.getMonth()];
+    var timeText = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    var newDay = dayText + monthText !== shownDay;
+    var changed = newDay || timeText !== shownTime;
+    shownDay = dayText + monthText; shownTime = timeText;
+    document.getElementById('day').textContent = dayText;
+    document.getElementById('month').textContent = monthText;
+    document.getElementById('time').textContent = timeText;
+    // The day changing (midnight) also moves the birthdays on.
+    if (changed) { fitDate(); }
+    if (newDay) { draw(); }
+  }
+  // The time and the date are each made as large as their space allows.
+  var shownDay = '', shownTime = '';
+  // A tap on the top right corner opens a small menu. The app (FrameControls) does the work;
+  // in a desktop browser only Refresh and Close do anything.
+  var MENU_TIMEOUT_MS = 30 * 1000;
+  var menu = document.getElementById('menu'), slider = document.getElementById('brightness');
+  var menuTimer = null;
+
+  function closeMenu() {
+    clearTimeout(menuTimer);
+    menu.hidden = true;
+  }
+  // The menu closes itself if it is left alone.
+  function keepMenuOpen() {
+    clearTimeout(menuTimer);
+    menuTimer = setTimeout(closeMenu, MENU_TIMEOUT_MS);
+  }
+  function openMenu() {
+    if (window.FrameControls) { slider.value = window.FrameControls.getBrightness(); }
+    menu.hidden = false;
+    keepMenuOpen();
+  }
+  // The settings are kept out of the way, in the blank top right corner of the frame. In
+  // portrait that is the corner of the top right tile, outside its photo; in landscape it
+  // is the grey column's blank top, beside the weather. A tap on the weather opens the forecast.
+  var CORNER_PX = 170;
+  function inSettingsCorner(event) {
+    var clock = document.querySelector('.clock');
+    if (window.innerWidth > window.innerHeight) {
+      return event.target === clock && event.clientY < document.getElementById('time').getBoundingClientRect().top;
+    }
+    if (event.clientX < window.innerWidth - CORNER_PX || event.clientY > CORNER_PX) { return false; }
+    var pic = event.target.closest('.tile') && event.target.closest('.tile').querySelector('.pic');
+    if (!pic) { return true; }
+    var b = pic.getBoundingClientRect(), dx = event.clientX - (b.left + b.width / 2), dy = event.clientY - (b.top + b.height / 2);
+    return dx * dx + dy * dy > b.width * b.width / 4;
+  }
+  document.querySelector('.clock').addEventListener('click', function (event) {
+    if (inSettingsCorner(event)) { openMenu(); }
+    else if (event.target.closest('#local')) { openForecast(); }
+  });
+  slider.addEventListener('input', function () {
+    keepMenuOpen();
+    if (window.FrameControls) { window.FrameControls.setBrightness(Number(slider.value)); }
+  });
+  menu.addEventListener('click', function (event) {
+    // A tap outside the panel closes it.
+    if (event.target === menu) { closeMenu(); return; }
+    var action = event.target.getAttribute('data-action');
+    if (!action) { keepMenuOpen(); return; }
+    closeMenu();
+    if (action === 'refresh') { location.reload(); }
+    else if (action !== 'close' && window.FrameControls) { window.FrameControls[action](); }
+  });
+
+  function fitDate() {
+    var landscape = window.matchMedia('(orientation: landscape)').matches;
+    // Measured at 100px, then scaled to the room there is.
+    var fit = function (element, room, most) {
+      element.style.fontSize = '100px';
+      var width = element.offsetWidth;
+      if (width) { element.style.fontSize = Math.min(most, Math.floor(100 * room / width)) + 'px'; }
+    };
+    fit(document.getElementById('time'), landscape ? 340 : 760, landscape ? 150 : 144);
+    fit(document.getElementById('when'), landscape ? 400 : 740, landscape ? 72 : 68);
+  }
+  if (CONFIG) {
+    LiveGrid.start(CONFIG, FrameTransport.grid, function (checkins) {
+      current = checkins;
+      draw();
+    }, window.FrameBridge && function (url, token, lastGridAt) {
+      window.FrameBridge.heartbeat(url, token, lastGridAt);
+    });
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // Weather comes from Open-Meteo (https://open-meteo.com, CC BY 4.0), for where the
+  // frame lives and, when their pop-up is opened, for a person's
+  // town. It is sent only those coordinates.
+  var sampleWeatherCode = location.search.match(/[?&]weather=(\d+)/);
+  var demoWeather = !CONFIG || !!sampleWeatherCode;
+  var weatherProvider = demoWeather
+    ? FrameWeather.sample(sampleWeatherCode ? Number(sampleWeatherCode[1]) : 2, !/[?&]night\b/.test(location.search), pageNow)
+    : FrameWeather.live(FrameTransport.weather);
+  var weather = FrameWeather.create(weatherProvider, demoWeather);
+  weather.watchLocal(frameLocation, function (reading) { showWeather('local', reading); });
+
+  // Open-Meteo's weather codes, grouped into the icons in weather/ (adapted from
+  // Twemoji, CC BY 4.0). Returns [description, icon name].
+  function weatherPicture(code, isDay) {
+    var time = isDay ? '-day' : '-night';
+    if (code <= 1) { return ['Clear', 'clear' + time]; }
+    if (code === 2) { return ['Partly cloudy', 'partly-cloudy' + time]; }
+    if (code === 3) { return ['Cloudy', 'cloudy']; }
+    if (code === 45 || code === 48) { return ['Fog', 'fog']; }
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) { return ['Snow', 'snow']; }
+    if (code >= 95) { return ['Thunderstorm', 'thunderstorms']; }
+    // Freezing drizzle and rain, a sign that it may be icy.
+    if (code === 56 || code === 57 || code === 66 || code === 67) { return ['Freezing rain', 'sleet']; }
+    if (code >= 80 && code <= 82) { return ['Showers', 'partly-cloudy' + time + '-rain']; }
+    if (code >= 51 && code <= 57) { return ['Drizzle', 'drizzle']; }
+    if (code >= 51) { return ['Rain', 'rain']; }
+    return null;
+  }
+  // Puts now's icon and temperature in the box called name, or hides the box.
+  function showWeather(name, now) {
+    var picture = now && typeof now.temp === 'number' && weatherPicture(now.code, now.isDay);
+    document.getElementById(name).hidden = !picture;
+    if (!picture) { return; }
+    var icon = document.getElementById(name + '-icon');
+    icon.src = 'weather/' + picture[1] + '.svg';
+    icon.alt = picture[0];
+    document.getElementById(name + '-temp').textContent = Math.round(now.temp) + '\u00b0C';
+  }
+  function weatherFor(where, wanted) {
+    showWeather('map-weather', null);
+    if (!where) { return; }
+    var location = { latitude: Number(where[0].toFixed(2)), longitude: Number(where[1].toFixed(2)) };
+    weather.read('current', location, function (reading) {
+      if (wanted === mapWanted) { showWeather('map-weather', reading); }
+    });
+  }
+
+  var DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var forecastLayer = document.getElementById('forecast'), forecastDays = document.getElementById('fc-days');
+  var forecastTimer = null, forecastWanted = 0;
+
+  function closeForecast() { clearTimeout(forecastTimer); forecastWanted++; forecastLayer.hidden = true; }
+  function showForecast(result) {
+    if (!result) { forecastDays.innerHTML = '<div class="fc-note">The forecast is not available just now</div>'; return; }
+    forecastDays.innerHTML = result.days.map(function (day, i) {
+      var parts = day.date.split('-'), date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      var picture = weatherPicture(day.code, true);
+      return '<div class="fc-day"><div class="fc-name">' + (i ? DAY_NAMES[date.getDay()] : 'Today') + '</div>'
+        + (picture ? '<img src="weather/' + picture[1] + '.svg" alt="' + esc(picture[0]) + '">' : '<img alt="">')
+        + '<div class="fc-high">' + Math.round(day.high) + '\u00b0</div>'
+        + '<div class="fc-low">' + Math.round(day.low) + '\u00b0</div>'
+        + '</div>';
+    }).join('');
+  }
+  function openForecast() {
+    document.getElementById('fc-title').textContent = frameLocation.name || 'Local forecast';
+    closeMap();
+    closeMenu();
+    var mine = ++forecastWanted;
+    forecastLayer.hidden = false;
+    clearTimeout(forecastTimer);
+    forecastTimer = setTimeout(closeForecast, MAP_TIMEOUT_MS);
+    forecastDays.innerHTML = '<div class="fc-note">Loading\u2026</div>';
+    weather.read('forecast', frameLocation, function (result) {
+      if (mine === forecastWanted) { showForecast(result); }
+    });
+  }
+  forecastLayer.addEventListener('click', closeForecast);
+  // ?forecast opens it straight away, for layout work.
+  if (/[?&]forecast\b/.test(location.search)) { setTimeout(openForecast, 300); }
+
+  // Refit when the frame is turned.
+  window.addEventListener('resize', function () { fitDate(); draw(); });
+</script>
+</body>
+</html>

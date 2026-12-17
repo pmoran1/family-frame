@@ -1,0 +1,15 @@
+{
+  "name": "family-frame-service",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "schema:local": "wrangler d1 execute smart-frame --local --file schema.sql",
+    "schema:remote": "wrangler d1 execute smart-frame --remote --file schema.sql",
+    "test": "bash test.sh"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

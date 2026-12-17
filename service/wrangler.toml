@@ -1,0 +1,17 @@
+name = "smart-frame"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+# Keep request logs off: check-ins contain people's whereabouts.
+[observability]
+enabled = false
+
+# Health check every 30 minutes (alerts go out through ntfy; see checkHealth in worker.js).
+[triggers]
+crons = ["*/30 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "smart-frame"
+# Replace with your own database ID after `wrangler d1 create smart-frame`. Local development ignores it.
+database_id = "00000000-0000-0000-0000-000000000000"

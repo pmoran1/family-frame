@@ -1,0 +1,15 @@
+{
+  "name": "family-frame",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "npm run test:dashboard && npm run test:browser && npm run test:worker",
+    "test:dashboard": "node --test mockup/test/*.test.mjs",
+    "test:browser": "playwright test --grep-invert @apk",
+    "test:worker": "npm --prefix service test",
+    "test:apk": "bash app/test.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

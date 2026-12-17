@@ -1,0 +1,1 @@
+(window.MAP_TOWNS=window.MAP_TOWNS||{})["TK"]={"fale old settlement":[-9.385,-171.247],"nukunonu":[-9.2,-171.848],"atafu village":[-8.542,-172.516],"atafu marine conservation area":[-8.584,-172.506],"nukunonu marine conservation area":[-9.113,-171.811]};

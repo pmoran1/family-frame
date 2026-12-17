@@ -1,0 +1,50 @@
+# Big cities that a check-in from one of their suburbs is shown as: Clifton Hill,
+# Australia shows as Melbourne, Australia. Edit this list, then rebuild with
+#   python3 -I tools/build-snap.py <ne_10m_urban_areas.geojson> <cities500.txt>
+#
+# Each line: country code | town as named in mockup/map/towns/<code>.js | name to show
+#   | max km (default 40) | keep (default 0) | the city's own areas, as GeoNames admin2
+#   codes (default: the city's own; the council area in the UK, the county in the US)
+# Fields can be left empty. A place snaps to a city only if it lies in the same built-up area
+# as the city's centre, within the max distance, and in one of the city's own areas (so
+# Brixton becomes London, but Sale, a town beside Manchester, stays Sale). Where a city's own
+# area is too small for that (Australian cities are many council areas), set "keep" to a
+# population instead: towns under it snap wherever they are, towns over it keep their names
+# unless in the city's own areas.
+#
+# Exceptions: "+ GB | Place | City" always snaps, "- GB | Place" never does.
+
+GB | London | | 35
+GB | Birmingham | | 20
+GB | Manchester | | 15
+GB | Liverpool | | 15
+GB | Leeds | | 15
+GB | Sheffield | | 15
+GB | Bristol | | 15
+GB | Newcastle upon Tyne | Newcastle | 15
+GB | Nottingham | | 15
+GB | Leicester | | 15
+GB | Southampton | | 15
+GB | Brighton | | 15
+GB | Cardiff | | 15
+GB | Glasgow | | 20
+GB | Edinburgh | | 15
+GB | Belfast | | 15
+
+AU | Sydney | | 60 | 100000
+AU | Melbourne | | 60 | 100000
+AU | Brisbane | | 40 | 100000
+AU | Perth | | 40 | 100000
+NZ | Auckland | | 40 | 100000
+US | New York City | New York | 25 | | 061 047 081 005 085
+US | Los Angeles | | 40
+US | San Francisco | | 25
+US | Chicago | | 40
+US | Boston | | 30
+CA | Toronto | | 40 | 100000
+IE | Dublin | | 25 | 100000
+FR | Paris | | 25
+JP | Tokyo | | 40 | 100000
+
+# Exceptions
++ AU | Frankston | Melbourne

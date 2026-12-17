@@ -1,0 +1,1 @@
+(window.MAP_TOWNS=window.MAP_TOWNS||{})["SJ"]={"longyearbyen":[78.223,15.647],"olonkinbyen":[70.922,-8.719],"jan mayen":[71.008,-8.377],"spitsbergen":[78.053,17.71],"hopen":[76.576,25.197],"bjørnøya":[74.443,19.006],"bjornoya":[74.443,19.006]};

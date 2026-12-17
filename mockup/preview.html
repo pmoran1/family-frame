@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Family Frame preview</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #2b2d31; color: #d5d8dd;
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; overflow: hidden; }
+  .bar { height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; font-size: 13px; }
+  .bar button { font: inherit; color: inherit; background: #3a3d43; border: 1px solid #50545c;
+    border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  .bar button:hover { background: #474b52; }
+  .bar .note { margin-left: auto; color: #9097a1; }
+  .bar .sep { margin-left: 8px; color: #9097a1; }
+  .stage { position: absolute; top: 44px; bottom: 0; left: 0; right: 0; }
+  /* The frame itself: an 800x1280 (or, rotated, 1280x800) screen inside a bezel, scaled to fit the window. */
+  .frame { position: absolute; left: 50%; top: 50%; width: 800px; height: 1280px;
+    border: 26px solid #0b0b0c; border-radius: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.5);
+    box-sizing: content-box; transform-origin: center center; background: #000; }
+  iframe { width: 800px; height: 1280px; border: 0; display: block; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <strong>Frame preview</strong>
+    <button data-q="?sample">Sample data</button>
+    <button data-q="">Live data</button>
+    <button data-q="?sample&now=2026-09-23T21:33:00">Longest date</button>
+    <button id="rotate">Rotate</button>
+    <button id="reload">Reload</button>
+    <span class="note" id="note"></span>
+  </div>
+  <div class="stage"><div class="frame" id="frame"><iframe id="page" src="grid.html?sample"></iframe></div></div>
+<script>
+  var frame = document.getElementById('frame'), page = document.getElementById('page');
+  // preview.html?<anything> passes that query on to the page, e.g. ?sample&now=2026-09-30T21:33:00
+  var query = location.search || '?sample';
+  var width = 800, height = 1280;
+  function fit() {
+    var stage = frame.parentNode;
+    var scale = Math.min((stage.clientHeight - 24) / (height + 52), (stage.clientWidth - 24) / (width + 52), 1);
+    frame.style.transform = 'translate(-50%, -50%) scale(' + scale + ')';
+    document.getElementById('note').textContent =
+      'Shown at ' + Math.round(scale * 100) + '% of the frame’s ' + width + ' × ' + height + ' pixels';
+  }
+  function load() { page.src = 'grid.html' + query + (query ? '&' : '?') + 't=' + Date.now(); }
+  var buttons = document.querySelectorAll('button[data-q]');
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].onclick = function () { query = this.getAttribute('data-q'); load(); };
+  }
+  document.getElementById('reload').onclick = load;
+  document.getElementById('rotate').onclick = function () {
+    var was = width; width = height; height = was;
+    frame.style.width = page.style.width = width + 'px';
+    frame.style.height = page.style.height = height + 'px';
+    fit();
+  };
+  window.onresize = fit;
+  // preview.html?landscape opens already rotated.
+  if (/[?&]landscape\b/.test(location.search)) { document.getElementById('rotate').onclick(); }
+  fit();
+  if (location.search) { load(); }
+</script>
+</body>
+</html>

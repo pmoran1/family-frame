@@ -1,0 +1,16 @@
+app/build/
+app/debug.keystore
+.DS_Store
+mockup/photos/*
+!mockup/photos/README.txt
+mockup/config.js
+headshots/
+
+# Local check-in codes
+cousin-codes.txt
+check-in-codes.txt
+__pycache__/
+
+/node_modules/
+/test-results/
+/playwright-report/

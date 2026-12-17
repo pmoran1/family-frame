@@ -1,0 +1,1 @@
+(window.MAP_TOWNS=window.MAP_TOWNS||{})["TF"]={"port-aux-francais":[-49.349,70.219],"tromelin island":[-15.893,54.524],"europa island":[-22.333,40.367],"bassas da india":[-21.475,39.674],"juan de nova island":[-17.056,42.727],"glorioso islands":[-11.549,47.337],"abri saint-francois":[-49.617,70.25]};
