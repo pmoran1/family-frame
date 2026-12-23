@@ -6,7 +6,9 @@ An Android photo-frame dashboard for families and friends. See up to nine people
 - [Try the demo](mockup/preview.html) by opening it locally in Chrome. It uses fictional check-ins and works in both orientations.
 
 <img src="mockup/grid-800x1280.png" alt="Portrait Family Frame dashboard with fictional profiles" width="300">
-<img src="docs/images/frame.png" alt="The original Frameo running Family Frame, with faces blurred and town names obscured" width="250">
+<img src="docs/images/frame-reddit.png" alt="Mockup of a Frameo displaying nine fictional profiles with blurred portraits" width="250">
+
+*The frame photo is a mockup with fictional profiles and check-ins.*
 
 <img src="docs/images/forecast-portrait.png" alt="Five-day weather forecast on the portrait demo frame" width="300">
 <img src="docs/images/map-kyoto.png" alt="Individual check-in map showing Kyoto, the weather, and the update time" width="300">
