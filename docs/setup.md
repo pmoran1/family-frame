@@ -70,7 +70,7 @@ Keep `mockup/config.js`, participant photos, and check-in codes out of Git. The 
 
 ## 4. Connect the frame
 
-The original build used a **10.1-inch Frameo Wi‑Fi Digital Photo Frame** sold with 32 GB of storage. The unit reports `Digital Photo Frame` as its model, runs Android 6.0.1, and has a 1280 × 800 screen, 2.4 GHz Wi‑Fi, and one USB‑C port for power and data. It has no battery. [Photo of the original frame](images/frame.png)
+The original build used a **10.1-inch Frameo Wi‑Fi Digital Photo Frame** sold with 32 GB of storage. The unit reports `Digital Photo Frame` as its model, runs Android 6.0.1, and has a 1280 × 800 screen, 2.4 GHz Wi‑Fi, and one USB‑C port for power and data. It has no battery. [Amazon UK listing](https://www.amazon.co.uk/dp/B0F181H2L8) · [Photo of the original frame](images/frame.png)
 
 1. If your frame needs separate power and USB data on a single port, wire it as shown below. This is the setup that worked with the original frame and its supplied 5 V / 2 A wall charger. The splitter is a 5 V device intended for Raspberry Pi hardware. [8086 Consultancy USB-C/PWR Splitter](https://lectronz.com/products/usb-c_pwr-splitter)
 
